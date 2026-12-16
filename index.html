@@ -1,0 +1,597 @@
+<!DOCTYPE html>
+<html lang="uk"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#060b1c">
+<title>АІ чат</title>
+<link rel="manifest" id="mf-link">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="АІ чат">
+<link rel="apple-touch-icon" id="ati-link">
+<link rel="icon" type="image/png" id="fav-link">
+<script>
+/* Усе вбудовано в цей файл: значок малюється кодом (бульбашка чату), маніфест створюється на льоту */
+(function(){
+  function drawIcon(S,maskable){
+    var c=document.createElement("canvas"); c.width=c.height=S; var x=c.getContext("2d");
+    var g=x.createRadialGradient(S/2,S/2,0,S/2,S/2,S*.7); g.addColorStop(0,"#0f1d44"); g.addColorStop(1,"#050a1a");
+    x.fillStyle=g; x.fillRect(0,0,S,S);
+    var k=maskable?.72:1; x.translate(S/2,S/2); x.scale(S*k/100,S*k/100);
+    x.strokeStyle="#7ff3ff"; x.lineWidth=3; x.lineJoin="round"; x.shadowColor="#3cf"; x.shadowBlur=S/40;
+    x.beginPath(); x.moveTo(-34,-26); x.lineTo(34,-26); x.lineTo(34,18); x.lineTo(-10,18); x.lineTo(-27,32); x.lineTo(-25,18); x.lineTo(-34,18); x.closePath(); x.stroke();
+    ["#ffb454","#7df","#7f9"].forEach(function(col,i){ x.fillStyle=col; x.beginPath(); x.arc(-17+i*17,-4,5.5,0,7); x.fill(); });
+    return c.toDataURL("image/png");
+  }
+  window.__drawIcon=drawIcon;
+  try{
+    var i192=drawIcon(192,false), i512=drawIcon(512,false), m512=drawIcon(512,true);
+    window.__APP_ICON=i192;
+    if(location.protocol==="https:"&&/github\.io$/.test(location.hostname)){
+      document.getElementById("fav-link").href="icon-192.png";
+      document.getElementById("ati-link").href="apple-touch-icon.png";
+      document.getElementById("mf-link").href="manifest.webmanifest";
+      return;
+    }
+    document.getElementById("fav-link").href=i192;
+    document.getElementById("ati-link").href=drawIcon(180,false);
+    var base=location.href.split("#")[0].split("?")[0];
+    var mf={name:"АІ чат",short_name:"АІ чат",lang:"uk",
+      start_url:base,scope:base.replace(/[^\/]*$/,""),id:base,display:"standalone",orientation:"any",
+      background_color:"#060b1c",theme_color:"#060b1c",
+      icons:[{src:i192,sizes:"192x192",type:"image/png",purpose:"any"},{src:i512,sizes:"512x512",type:"image/png",purpose:"any"},{src:m512,sizes:"512x512",type:"image/png",purpose:"maskable"}]};
+    document.getElementById("mf-link").href=URL.createObjectURL(new Blob([JSON.stringify(mf)],{type:"application/manifest+json"}));
+  }catch(e){ console.warn("manifest",e); }
+})();
+</script>
+<style>
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;background:#060b1c;color:#dfe8ff;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow:hidden;user-select:none;-webkit-user-select:none;touch-action:manipulation}
+.b{background:rgba(20,36,80,.85);color:#dfe8ff;border:1px solid rgba(120,170,255,.45);border-radius:20px;padding:9px 14px;font-size:.88rem;font-weight:600;cursor:pointer;min-width:42px}
+.b:active{transform:scale(.95)}
+.b.on{background:rgba(40,110,170,.9);border-color:#8df}
+.b.go{background:rgba(25,110,70,.9);border-color:#7f9}
+.b.red{background:rgba(110,30,40,.9);border-color:#f88}
+/* ---- налаштування ---- */
+#set{position:fixed;left:0;right:0;bottom:0;z-index:30;background:rgba(8,14,32,.97);border-top:1px solid rgba(120,170,255,.4);border-radius:16px 16px 0 0;padding:14px 16px calc(16px + env(safe-area-inset-bottom));transform:translateY(105%);transition:transform .25s;max-height:80vh;overflow-y:auto}
+#set.show{transform:none}
+#set h2{font-size:.95rem;margin-bottom:10px;color:#bfe3ff;display:flex;justify-content:space-between;align-items:center}
+.row{display:flex;align-items:center;gap:10px;margin:9px 0;font-size:.8rem;color:#cfdcf5}
+.row label{flex:0 0 118px;color:#9fb3d8}
+.row input[type=range]{flex:1;accent-color:#6cf}
+.row .v{flex:0 0 52px;text-align:right;font-weight:700;color:#fff}
+.seg{display:flex;gap:5px;flex-wrap:wrap}
+.seg .b{font-size:.74rem;padding:6px 10px}
+#toast{position:fixed;left:50%;top:40%;transform:translate(-50%,-50%);background:rgba(10,30,60,.92);border:1px solid #6cf;color:#dff;padding:9px 16px;border-radius:12px;font-size:.8rem;z-index:40;opacity:0;transition:opacity .25s;pointer-events:none;text-align:center}
+#toast.show{opacity:1}
+/* ---- встановлення / GitHub / оновлення ---- */
+#install-screen{display:none;position:fixed;inset:0;z-index:80;background:radial-gradient(circle at 50% 35%,#0f1d44 0%,#060b1c 70%);flex-direction:column;align-items:center;gap:14px;padding:calc(30px + env(safe-area-inset-top)) calc(20px + env(safe-area-inset-right)) calc(24px + env(safe-area-inset-bottom)) calc(20px + env(safe-area-inset-left));text-align:center;overflow-y:auto}
+#install-screen.show{display:flex}
+#inst-icon{width:112px;height:112px;border-radius:26px;box-shadow:0 0 30px rgba(80,220,255,.35),0 0 2px rgba(120,200,255,.6);margin-top:auto}
+#install-screen h1{font-size:1.25rem;color:#dff;font-weight:700}
+#install-screen p{font-size:.85rem;color:#9bc;line-height:1.45;max-width:330px}
+#install-screen .big{font-size:1rem;padding:13px 26px;border-radius:24px;min-width:250px}
+#inst-guide{display:none;font-size:.85rem;color:#def;background:rgba(20,40,80,.7);border:1px solid rgba(100,180,255,.35);border-radius:12px;padding:12px 14px;max-width:340px;line-height:1.5;text-align:left}
+#inst-guide.show{display:block}
+#inst-guide ol{padding-left:20px}
+#gh-panel{display:none;flex-direction:column;gap:8px;width:100%;max-width:360px;background:rgba(14,26,52,.85);border:1px solid rgba(100,180,255,.35);border-radius:14px;padding:12px;text-align:left;font-size:.8rem;color:#cde}
+#gh-panel.show{display:flex}
+#gh-panel input[type=text],#gh-panel input[type=password]{width:100%;background:#0a1428;border:1px solid #2a4a7a;border-radius:8px;color:#def;padding:8px;font-size:.85rem;-webkit-user-select:text;user-select:text}
+#gh-panel .row2{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+#gh-log{max-height:110px;overflow:auto;font-size:.72rem;color:#9bc;font-family:monospace}
+#gh-log .ok{color:#7f9}#gh-log .err{color:#f88}
+#gh-done{display:none;flex-direction:column;gap:6px}
+#gh-url{color:#7df;word-break:break-all}
+#inst-skip-wrap{font-size:.75rem;color:#789;display:flex;align-items:center;gap:6px;margin-bottom:auto}
+#upd-box{display:none;position:fixed;left:50%;bottom:calc(18px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:95;width:min(92vw,380px);background:#0e1f3e;border:1px solid #5cf;border-radius:14px;padding:14px;color:#def;font-size:.86rem;line-height:1.45;box-shadow:0 8px 30px rgba(0,0,0,.6)}
+#upd-box.show{display:block}
+#upd-box .row2{display:flex;gap:8px;justify-content:flex-end;margin-top:10px}
+#toast{z-index:99}
+</style>
+<style>
+body{display:flex;flex-direction:column;height:100dvh}
+header{display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center;padding:calc(10px + env(safe-area-inset-top)) 10px 8px;border-bottom:1px solid rgba(120,170,255,.25)}
+header h1{font-size:1rem;color:#bfe3ff;flex:1 0 100%}
+header label{font-size:.82rem;padding:4px 0;display:flex;gap:5px;align-items:center}
+#log{flex:1;overflow-y:auto;padding:8px 10px;user-select:text;-webkit-user-select:text}
+.m{max-width:90%;margin:7px 0;padding:10px 13px;border-radius:16px;background:rgba(20,36,80,.85);border:1px solid rgba(120,170,255,.3);white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.45}
+.m b{display:block;font-size:.75rem;color:#9fb3d8}
+.me{margin-left:auto;background:rgba(40,110,170,.55);border-color:#8df}
+.err{background:rgba(110,30,40,.6);border-color:#f88}
+footer{padding:6px 8px calc(8px + env(safe-area-inset-bottom))}
+#status{font-size:.75rem;color:#9ab;min-height:1.2em;padding:0 4px}
+#inrow{display:flex;gap:6px;align-items:flex-end}
+#text{flex:1;min-width:0;font:inherit;padding:10px;border-radius:14px;border:1px solid rgba(120,170,255,.45);background:#0a1428;color:#def;resize:none;user-select:text;-webkit-user-select:text}
+#bar{display:flex;gap:5px;justify-content:center;flex-wrap:wrap;margin-top:8px}
+#bar .b{padding:9px 8px;min-width:40px}
+#set input[type=text],#set input[type=password]{flex:1;min-width:0;background:#0a1428;border:1px solid #2a4a7a;border-radius:8px;color:#def;padding:8px;font-size:.85rem;user-select:text;-webkit-user-select:text}
+</style>
+</head>
+<body>
+<header><h1>АІ чат</h1><span id="ais" style="display:contents"></span></header>
+<main id="log"></main>
+<footer>
+  <div id="status"></div>
+  <div id="inrow">
+    <button class="b" id="mic" aria-label="Мікрофон">🎤</button>
+    <textarea id="text" rows="2" placeholder="Напиши або натисни 🎤"></textarea>
+    <button class="b go" id="send" aria-label="Надіслати">➤</button>
+  </div>
+  <div id="bar">
+    <button class="b" id="stop">⏹</button>
+    <button class="b" id="b-snd">🔊</button>
+    <button class="b" id="b-auto">🙌 без рук</button>
+    <button class="b" id="b-set">⚙</button>
+    <button class="b" id="b-save">💾</button>
+    <button class="b red" id="b-clear">🗑</button>
+    <button class="b" id="b-install" title="Ярлик на головний екран / GitHub">📲</button>
+  </div>
+</footer>
+<div id="set">
+  <h2>Ключі та моделі <button class="b" id="s-close">✖</button></h2>
+  <div id="s-fields"></div>
+  <p style="font-size:.72rem;color:#9ab;line-height:1.45">Зберігаються лише на цьому телефоні, у файл і на GitHub не потрапляють.</p>
+  <div class="row"><button class="b go" id="s-save">Зберегти</button></div>
+</div>
+<div id="toast"></div>
+<div id="upd-box"><div id="upd-text"></div>
+  <div class="row2"><button class="b" id="btn-upd-later">Пізніше</button><button class="b go" id="btn-upd-go">🔄 Оновити</button></div>
+</div>
+<div id="install-screen">
+  <img id="inst-icon" alt="">
+  <h1 id="inst-title">АІ чат</h1>
+  <p>Встанови ярлик на головний екран — програма відкриватиметься одним дотиком, на весь екран і без рядка адреси.</p>
+  <button class="b go big" id="btn-inst-do">📲 Встановити на головний екран</button>
+  <div id="inst-guide"></div>
+  <div id="gh-panel">
+    <b>📲 Ярлик ставиться тільки з сайту програми</b>
+    <span>Маєш посилання на сайт (його надсилає власник програми)? Встав його сюди — ключ не потрібен:</span>
+    <input type="text" id="site-in" placeholder="https://….github.io/ai-chat/" autocomplete="off" spellcheck="false" inputmode="url">
+    <button class="b go big" id="btn-site-go">🌐 Відкрити сайт і встановити</button>
+    <button class="b" id="btn-gh-owner" style="font-size:.72rem;opacity:.85">🔑 Я власник — створити сайт на GitHub</button>
+    <div id="gh-owner" style="display:none;flex-direction:column;gap:8px">
+    <div id="gh-note" style="display:none;background:rgba(120,90,10,.35);border:1px solid #fc6;border-radius:10px;padding:8px;color:#fec;line-height:1.45"></div>
+    <b>🚀 Опублікувати на GitHub Pages</b>
+    <span>Програма сама створить сайт у твоєму GitHub. Потрібно один раз:</span>
+    <span>1. Мати акаунт GitHub і створити токен (галочка <b>public_repo</b> вже стоїть):</span>
+    <button class="b" id="btn-gh-token">🔑 Створити токен на GitHub</button>
+    <span>2. Скопіювати токен і вставити сюди:</span>
+    <input type="password" id="gh-token" placeholder="ghp_…" autocomplete="off" spellcheck="false">
+    <div class="row2"><span>Назва сайту:</span><input type="text" id="gh-repo" style="flex:1;min-width:120px" value="ai-chat" spellcheck="false"></div>
+    <span style="font-size:.7rem;color:#9ab">Не став ту саму назву, що в головного ZenWay (shape-wave) чи Спіралі — інакше чат замінить їх на сайті.</span>
+    <label class="row2"><input type="checkbox" id="gh-remember"> запам'ятати токен на цьому телефоні (для оновлень)</label>
+    <button class="b go big" id="btn-gh-go">🚀 Завантажити на GitHub</button>
+    <div id="gh-log"></div>
+    <div id="gh-done">
+      <span>Сайт програми:</span>
+      <a id="gh-url" target="_blank" rel="noopener"></a>
+      <button class="b go big" id="btn-gh-open">🌐 Відкрити сайт → там 📲 Встановити</button>
+      <span>Файл для інших телефонів — кнопка «📲» у ньому одразу відкриє твій сайт, без GitHub:</span>
+      <div class="row2"><button class="b" id="btn-gh-share">📤 Надіслати файл</button><button class="b" id="btn-gh-save">💾 Зберегти файл</button></div>
+    </div>
+    </div>
+  </div>
+  <button class="b" id="btn-gh-admin" style="display:none;font-size:.72rem;padding:5px 12px;opacity:.8">⚙️ Оновити сайт на GitHub</button>
+  <button class="b big" id="btn-inst-open">▶ Відкрити програму</button>
+  <label id="inst-skip-wrap"><input type="checkbox" id="ch-inst-skip"> більше не показувати</label>
+</div>
+
+<script>
+/* Власний код програми — щоб завантажити його на GitHub прямо з телефона */
+const APP_SRC=(()=>{ try{
+  const c=document.documentElement.cloneNode(true);
+  ["mf-link","ati-link","fav-link"].forEach(id=>{ const e=c.querySelector("#"+id); if(e) e.removeAttribute("href"); });
+  const ic=c.querySelector("#inst-icon"); if(ic) ic.removeAttribute("src");
+  return "<!DOCTYPE html>\n"+c.outerHTML;
+}catch(e){ return ""; } })();
+/* Адреса сайту програми. Порожньо = файл ще не прив'язаний. Заповнюється автоматично після публікації на GitHub */
+const BOUND_SITE=/*BOUND*/"https://86alieksandrkozlov86-create.github.io/ai-chat/";
+const APP_VER=1;   /* номер версії: якщо файл новіший за сайт — власнику пропонується оновити сайт */
+try{ document.getElementById("inst-title").textContent="АІ чат (v"+APP_VER+")"; document.title="АІ чат v"+APP_VER; }catch(e){}
+(()=>{
+"use strict";
+const $=id=>document.getElementById(id);
+/* ============ чат ============ */
+const NAMES=["Claude","Gemini","Grok"];
+const DEF={Claude:"claude-sonnet-5-5",Gemini:"gemini-3.8-flash",Grok:"grok-4.7"};
+const STYLE={Claude:"Відповідай глибоко і ввічливо.",Gemini:"Будь корисним, креативним і іноді трохи грайливим.",Grok:"Будь прямолінійним, з гумором і легким сарказмом."};
+const VOICE={Claude:{pitch:.8,rate:1},Gemini:{pitch:1.3,rate:1.05},Grok:{pitch:.6,rate:1.1}};
+const load=(k,d)=>{ try{ return JSON.parse(localStorage.getItem(k))||d; }catch(e){ return d; } };
+const keep=(k,v)=>{ try{ localStorage.setItem(k,JSON.stringify(v)); }catch(e){} };
+let keys=load("multiaiKeys",{}), models=Object.assign({},DEF,load("multiaiModels",{})), msgs=load("multiaiChat",[]);
+let opt=load("multiaiOpt",{snd:true,auto:false}), busy=false, run=0, ctl=null, rec=null;
+const saveChat=()=>keep("multiaiChat",msgs.slice(-100));
+const status=t=>$("status").textContent=t;
+function toast(t){ const el=$("toast"); el.textContent=t; el.classList.add("show"); clearTimeout(el._t); el._t=setTimeout(()=>el.classList.remove("show"),2400); }
+function show(name,text,cls){
+  const d=document.createElement("div"), b=document.createElement("b");
+  d.className="m "+(cls||(name==="Ти"?"me":"")); b.textContent=name; d.append(b,text);
+  $("log").append(d); $("log").scrollTop=$("log").scrollHeight;
+}
+function systemPrompt(ai){
+  return `Ти ${ai}. Ти в груповому голосовому чаті з людиною та іншими ШІ: ${NAMES.filter(n=>n!==ai).join(", ")}. ${STYLE[ai]} Твою відповідь озвучують: говори без markdown, таблиць і коду, повними завершеними думками, без зайвої води. Відповідай мовою людини. Репліки інших учасників позначені [Ім'я]. Відповідай тільки від себе і не починай відповідь зі свого імені.`;
+}
+function turnsFor(ai){
+  const turns=[];
+  for(const m of msgs.slice(-30)){
+    const mine=m.name===ai, role=mine?"assistant":"user";
+    const text=mine?m.content:`[${m.name==="Ти"?"Людина":m.name}]: ${m.content}`;
+    const last=turns[turns.length-1];
+    if(last&&last.role===role) last.content+="\n"+text; else turns.push({role,content:text});
+  }
+  if(turns.length&&turns[0].role==="assistant") turns.unshift({role:"user",content:"(продовження розмови)"});
+  if(turns.length&&turns[turns.length-1].role==="assistant") turns.push({role:"user",content:"(твоя черга)"});
+  return turns;
+}
+async function post(url,headers,body,signal){
+  const r=await fetch(url,{method:"POST",signal,headers:{"Content-Type":"application/json",...headers},body:JSON.stringify(body)});
+  if(!r.ok) throw new Error(`HTTP ${r.status}: ${(await r.text()).slice(0,300)}`);
+  return r.json();
+}
+async function ask(ai,signal){
+  let text="";
+  if(ai==="Claude"){
+    const d=await post("https://api.anthropic.com/v1/messages",
+      {"x-api-key":keys.Claude,"anthropic-version":"2023-06-01","anthropic-dangerous-direct-browser-access":"true"},
+      {model:models.Claude,max_tokens:4000,system:systemPrompt(ai),messages:turnsFor(ai)},signal);
+    text=d.content.filter(b=>b.type==="text").map(b=>b.text).join("");
+  } else if(ai==="Gemini"){
+    const d=await post(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(models.Gemini)}:generateContent`,
+      {"x-goog-api-key":keys.Gemini},
+      {systemInstruction:{parts:[{text:systemPrompt(ai)}]},
+       contents:turnsFor(ai).map(t=>({role:t.role==="assistant"?"model":"user",parts:[{text:t.content}]})),
+       generationConfig:{maxOutputTokens:4000}},signal);
+    text=(d.candidates?.[0]?.content?.parts||[]).filter(p=>!p.thought).map(p=>p.text||"").join("");
+  } else {
+    const d=await post("https://api.x.ai/v1/chat/completions",{Authorization:"Bearer "+keys.Grok},
+      {model:models.Grok,max_tokens:4000,messages:[{role:"system",content:systemPrompt(ai)},...turnsFor(ai)]},signal);
+    text=d.choices[0].message.content||"";
+  }
+  if(!text.trim()) throw new Error("порожня відповідь моделі");
+  return text.trim();
+}
+function speak(name,text){
+  if(!opt.snd||!window.speechSynthesis) return Promise.resolve();
+  const parts=(name+". "+text).replace(/[*#_`>]/g,"").match(/[^.!?…\n]{1,180}[.!?…\n]*/g)||[];
+  const mine=run;
+  return parts.reduce((chain,part)=>chain.then(()=>new Promise(done=>{
+    if(mine!==run||!opt.snd) return done();
+    const u=new SpeechSynthesisUtterance(part); u.lang="uk-UA"; Object.assign(u,VOICE[name]);
+    const timer=setTimeout(done,30000);
+    u.onend=u.onerror=()=>{ clearTimeout(timer); done(); };
+    speechSynthesis.speak(u);
+  })),Promise.resolve());
+}
+async function send(message){
+  message=message.trim(); if(!message||busy) return;
+  const ais=[...document.querySelectorAll("#ais input:checked")].map(x=>x.value);
+  if(!ais.length) return status("Немає учасників: натисни ⚙ і введи ключ");
+  busy=true; const mine=++run; $("text").value="";
+  msgs.push({name:"Ти",content:message}); show("Ти",message); saveChat();
+  let speaking=Promise.resolve();
+  for(const ai of ais){
+    if(mine!==run) break;
+    status(ai+" думає…");
+    try{
+      ctl=new AbortController();
+      const reply=await ask(ai,ctl.signal);
+      if(mine!==run) break;
+      msgs.push({name:ai,content:reply}); show(ai,reply); saveChat();
+      speaking=speaking.then(()=>mine===run?speak(ai,reply):null);
+    }catch(e){ if(mine!==run) break; show(ai,"❌ "+e.message,"err"); }
+  }
+  await speaking;
+  if(mine!==run) return;
+  busy=false; status(""); if(opt.auto) listen();
+}
+function stop(){ run++; busy=false; if(ctl) ctl.abort(); if(window.speechSynthesis) speechSynthesis.cancel(); if(rec) rec.abort(); status(""); }
+function listen(){
+  const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+  if(!SR) return status("Браузер не розпізнає мову. Відкрий у Chrome.");
+  if(rec) return rec.stop();
+  if(window.speechSynthesis) speechSynthesis.cancel();
+  const r=rec=new SR(); let finalText="";
+  r.lang="uk-UA"; r.interimResults=true;
+  r.onresult=e=>{ const all=[...e.results]; $("text").value=all.map(x=>x[0].transcript).join(" "); finalText=all.filter(x=>x.isFinal).map(x=>x[0].transcript).join(" "); };
+  r.onerror=e=>status("Мікрофон: "+e.error);
+  r.onend=()=>{ rec=null; $("mic").classList.remove("on"); if(finalText) send(finalText); };
+  $("mic").classList.add("on"); status("Слухаю…"); r.start();
+}
+function renderAis(){
+  $("ais").textContent="";
+  for(const n of NAMES){
+    const l=document.createElement("label"), c=document.createElement("input");
+    c.type="checkbox"; c.value=n; c.checked=!!keys[n]; c.disabled=!keys[n]; l.append(c,n); $("ais").append(l);
+  }
+}
+function syncBtns(){ $("b-snd").textContent=opt.snd?"🔊":"🔇"; $("b-auto").classList.toggle("on",opt.auto); }
+function openSet(){
+  const box=$("s-fields"); box.textContent="";
+  for(const n of NAMES){
+    for(const [id,label,type,val] of [["k-"+n,n+": ключ","password",keys[n]||""],["m-"+n,n+": модель","text",models[n]]]){
+      const row=document.createElement("div"), l=document.createElement("label"), i=document.createElement("input");
+      row.className="row"; l.textContent=label; i.id=id; i.type=type; i.value=val; i.autocomplete="off"; i.spellcheck=false;
+      row.append(l,i); box.append(row);
+    }
+  }
+  $("set").classList.add("show");
+}
+$("s-save").onclick=()=>{
+  for(const n of NAMES){ const k=$("k-"+n).value.trim(); if(k) keys[n]=k; else delete keys[n]; models[n]=$("m-"+n).value.trim()||DEF[n]; }
+  keep("multiaiKeys",keys); keep("multiaiModels",models);
+  $("s-fields").textContent=""; $("set").classList.remove("show"); renderAis(); status(""); toast("Збережено ✓");
+};
+$("s-close").onclick=()=>{ $("s-fields").textContent=""; $("set").classList.remove("show"); };
+$("b-set").onclick=openSet;
+$("send").onclick=()=>send($("text").value);
+$("mic").onclick=()=>{ if(busy) stop(); listen(); };
+$("stop").onclick=()=>{ opt.auto=false; keep("multiaiOpt",opt); syncBtns(); stop(); };
+$("b-snd").onclick=()=>{ opt.snd=!opt.snd; keep("multiaiOpt",opt); if(!opt.snd&&window.speechSynthesis) speechSynthesis.cancel(); syncBtns(); };
+$("b-auto").onclick=()=>{ opt.auto=!opt.auto; keep("multiaiOpt",opt); syncBtns(); };
+$("b-clear").onclick=()=>{ if(!confirm("Очистити чат?")) return; stop(); msgs=[]; saveChat(); $("log").textContent=""; };
+$("b-save").onclick=()=>{
+  if(!msgs.length) return toast("Чат порожній");
+  const a=document.createElement("a"); a.href=URL.createObjectURL(new Blob([msgs.map(m=>m.name+": "+m.content).join("\n\n")],{type:"text/plain;charset=utf-8"}));
+  a.download="АІ чат.txt"; document.body.appendChild(a); a.click(); setTimeout(()=>{ URL.revokeObjectURL(a.href); a.remove(); },1500);
+};
+/* ============ ярлик на головний екран (PWA) ============ */
+const INST_KEY="multiai_install_skip";
+let deferredPrompt=null;
+const isStandalone=()=>(window.matchMedia&&matchMedia("(display-mode: standalone)").matches)||navigator.standalone===true;
+const isIOS=()=>/iphone|ipad|ipod/i.test(navigator.userAgent)||(navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1);
+if(window.__APP_ICON) $("inst-icon").src=window.__APP_ICON; else $("inst-icon").style.display="none";
+window.addEventListener("beforeinstallprompt",e=>{ e.preventDefault(); deferredPrompt=e; });
+window.addEventListener("appinstalled",()=>{
+  deferredPrompt=null; try{ localStorage.setItem(INST_KEY,"1"); }catch(e){}
+  $("install-screen").classList.remove("show"); toast("Ярлик додано на головний екран ✓");
+});
+function showGuide(html){ const g=$("inst-guide"); g.innerHTML=html; g.classList.add("show"); }
+async function doInstall(){
+  if(isStandalone()){ showGuide("✓ Програма вже відкрита з ярлика."); return; }
+  if(deferredPrompt){
+    deferredPrompt.prompt();
+    try{ const r=await deferredPrompt.userChoice; if(r&&r.outcome==="accepted"){ toast("Встановлюю ярлик…"); if(/Xiaomi|Redmi|POCO|MIUI|HyperOS/i.test(navigator.userAgent)) showGuide("Якщо значок не з'явився на екрані:<br><b>Налаштування → Додатки → Chrome → Інші дозволи → «Ярлики на робочому столі» → Дозволити</b>"); } }catch(e){}
+    deferredPrompt=null; return;
+  }
+  if(!/^https?:$/.test(location.protocol)){
+    const target=siteTarget(), st0=ghLoad();
+    if(target&&st0.owner&&!(st0.ver>=APP_VER)){ showGhPanel(true); return; }
+    if(target){ showGuide("➜ Відкриваю сайт програми…<br>Там натисни <b>📲 Встановити</b> ще раз."); setTimeout(()=>{ location.href=target; },700); return; }
+    showGhPanel(); return;
+  }
+  if(isIOS()){
+    showGuide("<b>iPhone / iPad (Safari):</b><ol><li>Натисни <b>Поділитися</b> ⬆︎ внизу екрана</li><li>Прокрути й вибери <b>«На початковий екран»</b></li><li>Натисни <b>«Додати»</b></li></ol>Якщо відкрито не в Safari — спершу відкрий це посилання в Safari.");
+    return;
+  }
+  const ua=navigator.userAgent, inApp=/Telegram|FBAN|FBAV|Instagram|Viber|WhatsApp|; wv\)|MiuiBrowser|XiaoMi\/MiuiBrowser/i.test(ua);
+  if(inApp){ showGuide("⚠️ Сайт відкрито <b>всередині іншого застосунку</b> (Telegram, Viber, Mi Browser тощо) — звідси ярлик не ставиться.<ol><li>Натисни <b>⋮</b> → <b>«Відкрити в браузері / в Chrome»</b></li><li>У Chrome натисни 📲 ще раз</li></ol>"); return; }
+  showGuide("<b>Android (Chrome):</b><ol><li>Натисни <b>⋮</b> угорі праворуч</li><li>Вибери <b>«Додати на головний екран»</b> або <b>«Встановити застосунок»</b></li><li>Підтверди</li></ol>Якщо пункту немає — онови сторінку й зачекай кілька секунд.<br><br><b>Xiaomi / Redmi / POCO:</b> якщо Chrome пише «додано», а ярлика немає — дозволь його: <b>Налаштування → Додатки → Chrome → Інші дозволи → «Ярлики на робочому столі» → Дозволити</b>, потім повтори.");
+}
+function showInstallScreen(force){
+  $("gh-panel").classList.remove("show");
+  $("btn-gh-admin").style.display=(!/^https?:$/.test(location.protocol)&&siteTarget())?"inline-block":"none";
+  let skip=false; try{ skip=localStorage.getItem(INST_KEY)==="1"; }catch(e){}
+  if(!force&&(isStandalone()||skip)) return;
+  $("inst-guide").classList.remove("show");
+  $("ch-inst-skip").checked=skip;
+  $("install-screen").classList.add("show");
+}
+$("btn-inst-do").onclick=doInstall;
+$("btn-inst-open").onclick=()=>{
+  try{ if($("ch-inst-skip").checked) localStorage.setItem(INST_KEY,"1"); else localStorage.removeItem(INST_KEY); }catch(e){}
+  $("install-screen").classList.remove("show");
+};
+$("b-install").onclick=()=>showInstallScreen(true);
+
+
+/* ============ публікація на GitHub Pages (одна кнопка) ============ */
+const GH_KEY="multiai_gh";
+const SW_SRC=`const CACHE="ai-chat-"+"__VER__";
+self.addEventListener("install",e=>{e.waitUntil(caches.open(CACHE).then(c=>c.addAll(["./","./index.html","./manifest.webmanifest","./icon-192.png","./icon-512.png"]).catch(()=>c.addAll(["./"]))).then(()=>self.skipWaiting()));});
+self.addEventListener("activate",e=>{e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(x=>x.startsWith("ai-chat-")&&x!==CACHE).map(x=>caches.delete(x)))).then(()=>self.clients.claim()));});
+self.addEventListener("fetch",e=>{const u=new URL(e.request.url);if(e.request.method!=="GET"||u.origin!==self.location.origin||/version\.json$/.test(u.pathname))return;
+e.respondWith(fetch(e.request.url,{cache:"no-cache",credentials:"same-origin"}).then(r=>{if(r&&r.ok){const c=r.clone();caches.open(CACHE).then(x=>x.put(e.request,c));}return r;}).catch(()=>caches.match(e.request,{ignoreSearch:true}).then(m=>m||caches.match("./index.html"))));});`;
+if("serviceWorker" in navigator&&location.protocol==="https:"&&/github\.io$/.test(location.hostname)){
+  window.addEventListener("load",()=>{ navigator.serviceWorker.register("sw.js").catch(()=>{}); });
+}
+function ghLoad(){ try{ return JSON.parse(localStorage.getItem(GH_KEY)||"{}")||{}; }catch(e){ return {}; } }
+function ghSave(o){ try{ localStorage.setItem(GH_KEY,JSON.stringify(o)); }catch(e){} }
+function b64utf8(str){ const b=new TextEncoder().encode(str); let s=""; for(let i=0;i<b.length;i+=0x8000) s+=String.fromCharCode.apply(null,b.subarray(i,i+0x8000)); return btoa(s); }
+async function appSource(){
+  if(/^https?:$/.test(location.protocol)){ try{ const r=await fetch(location.href.split("#")[0],{cache:"no-store"}); if(r.ok) return await r.text(); }catch(e){} }
+  return APP_SRC;
+}
+function ghLog(msg,cls){ const d=document.createElement("div"); d.textContent=msg; if(cls) d.className=cls; $("gh-log").appendChild(d); $("gh-log").scrollTop=1e6; }
+async function gh(token,method,path,body){
+  const r=await fetch("https://api.github.com"+path,{method,headers:{"Accept":"application/vnd.github+json","Authorization":"Bearer "+token,"X-GitHub-Api-Version":"2022-11-28",...(body?{"Content-Type":"application/json"}:{})},body:body?JSON.stringify(body):undefined});
+  let j=null; try{ j=await r.json(); }catch(e){}
+  return {status:r.status,ok:r.ok,json:j};
+}
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+async function ghPutFile(token,owner,repo,branch,path,text,msg,isB64){
+  const cur=await gh(token,"GET",`/repos/${owner}/${repo}/contents/${path}?ref=${encodeURIComponent(branch)}`);
+  const body={message:msg,content:isB64?text:b64utf8(text),branch};
+  if(cur.ok&&cur.json&&cur.json.sha) body.sha=cur.json.sha;
+  for(let i=0;i<4;i++){
+    const r=await gh(token,"PUT",`/repos/${owner}/${repo}/contents/${path}`,body);
+    if(r.ok) return true;
+    if(r.status===409||r.status===404){ await sleep(1500); continue; }
+    throw new Error((r.json&&r.json.message)||("HTTP "+r.status));
+  }
+  throw new Error("upload "+path);
+}
+let ghBusy=false, lastBoundSrc="";
+function boundSource(src,url){ /* вписує адресу сайту в копію програми (токен НІКОЛИ не потрапляє у файл) */
+  return src.replace(/const BOUND_SITE=\/\*BOUND\*\/"[^"]*";/,'const BOUND_SITE=/*BOUND*/'+JSON.stringify(url)+';');
+}
+function siteTarget(){ return BOUND_SITE||ghLoad().url||""; }
+function boundFile(){
+  const url=siteTarget(); if(!url) return null;
+  return new File([lastBoundSrc||boundSource(APP_SRC,url)],"АІ чат.html",{type:"text/html"});
+}
+function downloadBound(f){
+  const a=document.createElement("a"); a.href=URL.createObjectURL(f); a.download=f.name;
+  document.body.appendChild(a); a.click(); setTimeout(()=>{ URL.revokeObjectURL(a.href); a.remove(); },1500);
+  toast("Збережено: "+f.name);
+}
+function saveBoundFile(share){
+  const f=boundFile(); if(!f){ toast("Спочатку опублікуй сайт"); return; }
+  if(share&&navigator.canShare&&navigator.canShare({files:[f]})) navigator.share({files:[f],title:"АІ чат"}).catch(err=>{ if(err&&err.name!=="AbortError") downloadBound(f); });
+  else downloadBound(f);
+}
+async function ghPublish(){
+  if(ghBusy) return;
+  const token=$("gh-token").value.trim(), repo=($("gh-repo").value.trim()||"ai-chat").replace(/[^A-Za-z0-9._-]/g,"-");
+  if(!token){ toast("Встав токен GitHub"); $("gh-token").focus(); return; }
+  ghBusy=true; $("btn-gh-go").disabled=true; $("gh-log").innerHTML=""; $("gh-done").style.display="none";
+  try{
+    ghLog("Перевіряю токен…");
+    const me=await gh(token,"GET","/user");
+    if(!me.ok) throw new Error(me.status===401?"Токен недійсний або прострочений":((me.json&&me.json.message)||"HTTP "+me.status));
+    const owner=me.json.login; ghLog("✓ "+owner);
+    let rp=await gh(token,"GET",`/repos/${owner}/${repo}`);
+    if(rp.status===404){
+      ghLog("Створюю репозиторій "+repo+"…");
+      rp=await gh(token,"POST","/user/repos",{name:repo,description:"АІ чат",auto_init:true,private:false,has_issues:false,has_wiki:false});
+      if(!rp.ok) throw new Error((rp.json&&rp.json.message)||"HTTP "+rp.status);
+      await sleep(2000);
+    } else if(!rp.ok) throw new Error((rp.json&&rp.json.message)||"HTTP "+rp.status);
+    else ghLog("Репозиторій уже є — оновлюю");
+    const branch=(rp.json&&rp.json.default_branch)||"main";
+    const url=`https://${owner.toLowerCase()}.github.io/${repo}/`;
+    ghLog("Завантажую програму…");
+    const src=boundSource(await appSource(),url), ver=Date.now().toString(36);
+    lastBoundSrc=src;
+    await ghPutFile(token,owner,repo,branch,"index.html",src,"Update app");
+    await ghPutFile(token,owner,repo,branch,"sw.js",SW_SRC.replace("__VER__",ver),"Update service worker");
+    ghLog("✓ index.html, sw.js");
+    ghLog("Значки й маніфест для Android…");
+    const ic=(S,m)=>window.__drawIcon(S,m).split(",")[1];
+    await ghPutFile(token,owner,repo,branch,"icon-192.png",ic(192,false),"Icon",true);
+    await ghPutFile(token,owner,repo,branch,"icon-512.png",ic(512,false),"Icon",true);
+    await ghPutFile(token,owner,repo,branch,"icon-maskable-512.png",ic(512,true),"Icon",true);
+    await ghPutFile(token,owner,repo,branch,"apple-touch-icon.png",ic(180,false),"Icon",true);
+    await ghPutFile(token,owner,repo,branch,"manifest.webmanifest",JSON.stringify({
+      name:"АІ чат",short_name:"АІ чат",lang:"uk",id:"./",start_url:"./",scope:"./",
+      display:"standalone",orientation:"any",background_color:"#060b1c",theme_color:"#060b1c",
+      icons:[{src:"icon-192.png",sizes:"192x192",type:"image/png",purpose:"any"},{src:"icon-512.png",sizes:"512x512",type:"image/png",purpose:"any"},{src:"icon-maskable-512.png",sizes:"512x512",type:"image/png",purpose:"maskable"}]
+    },null,1),"Manifest");
+    ghLog("✓ manifest, icons");
+    await ghPutFile(token,owner,repo,branch,"version.json",JSON.stringify({ver:APP_VER,published:new Date().toISOString()}),"Version "+APP_VER);
+    ghLog("✓ version.json · v"+APP_VER+" — інші пристрої отримають запит на оновлення");
+    ghLog("Вмикаю GitHub Pages…");
+    let pg=await gh(token,"GET",`/repos/${owner}/${repo}/pages`);
+    if(pg.status===404){
+      for(let i=0;i<5;i++){
+        pg=await gh(token,"POST",`/repos/${owner}/${repo}/pages`,{source:{branch,path:"/"}});
+        if(pg.ok||pg.status===409) break;
+        await sleep(2000);
+      }
+      if(!(pg.ok||pg.status===409)) throw new Error("Pages: "+((pg.json&&pg.json.message)||"HTTP "+pg.status));
+    }
+    ghLog("Чекаю публікації (зазвичай 30–90 с)…");
+    let built=false;
+    for(let i=0;i<60&&!built;i++){
+      await sleep(4000);
+      const b=await gh(token,"GET",`/repos/${owner}/${repo}/pages/builds/latest`);
+      const st=b.ok&&b.json?b.json.status:"";
+      if(st==="built") built=true;
+      else if(st==="errored") throw new Error("GitHub не зміг опублікувати сторінку");
+      else if(i%3===2) ghLog("… "+(st||"очікування"));
+    }
+    const store={owner,repo,url,ver:APP_VER}; if($("gh-remember").checked) store.token=token;
+    ghSave(store);
+    ghLog(built?"✓ Опубліковано!":"Публікація ще триває — посилання запрацює за хвилину-дві","ok");
+    showGhDone(url);
+    $("gh-note").style.display="none";
+    $("btn-gh-go").textContent="🚀 Оновити сайт на GitHub";
+  }catch(e){
+    console.warn("gh",e); ghLog("✖ "+(e&&e.message||e),"err");
+  }finally{ ghBusy=false; $("btn-gh-go").disabled=false; }
+}
+function showGhDone(url){ $("gh-url").textContent=url; $("gh-url").href=url; $("gh-done").style.display="flex"; }
+function normSite(v){
+  v=(v||"").trim(); if(!v) return "";
+  if(!/^https?:\/\//i.test(v)) v="https://"+v;
+  try{ const u=new URL(v); if(u.protocol!=="https:"&&u.protocol!=="http:") return ""; if(!/\.[a-z]{2,}$/i.test(u.hostname)) return ""; if(!u.pathname.endsWith("/")&&!/\.html?$/i.test(u.pathname)) u.pathname+="/"; return u.href; }catch(e){ return ""; }
+}
+function goSite(){
+  const url=normSite($("site-in").value);
+  if(!url){ toast("Встав повне посилання, напр. https://name.github.io/ai-chat/"); $("site-in").focus(); return; }
+  const st=ghLoad(); st.url=url; ghSave(st);
+  toast("Відкриваю сайт… там натисни 📲 ще раз");
+  setTimeout(()=>{ location.href=url; },500);
+}
+function showGhPanel(owner){
+  const st=ghLoad(), note=$("gh-note");
+  if(owner&&st.url&&!(st.ver>=APP_VER)){
+    note.style.display="block";
+    note.innerHTML="⚠️ Цей файл — <b>новіша версія (v"+APP_VER+")</b>, ніж на твоєму сайті. Натисни <b>🚀 Оновити сайт</b> — сайт і ярлик отримають нову версію.";
+  } else note.style.display="none";
+  $("btn-gh-go").textContent=st.url?"🚀 Оновити сайт на GitHub":"🚀 Завантажити на GitHub";
+  $("gh-owner").style.display=owner?"flex":"none";
+  $("btn-gh-owner").style.display=owner?"none":"inline-block";
+  $("site-in").value=st.url||"";
+  $("inst-guide").classList.remove("show");
+  $("gh-repo").value=st.repo||"ai-chat";
+  if(st.token){ $("gh-token").value=st.token; $("gh-remember").checked=true; }
+  $("gh-log").innerHTML=""; $("gh-done").style.display="none";
+  if(st.url&&owner) showGhDone(st.url);
+  $("gh-panel").classList.add("show");
+}
+$("btn-gh-go").onclick=ghPublish;
+$("btn-site-go").onclick=goSite;
+$("site-in").addEventListener("keydown",e=>{ if(e.key==="Enter") goSite(); });
+$("btn-gh-owner").onclick=()=>{ $("gh-owner").style.display="flex"; $("btn-gh-owner").style.display="none"; };
+$("btn-gh-share").onclick=()=>saveBoundFile(true);
+$("btn-gh-save").onclick=()=>saveBoundFile(false);
+$("btn-gh-admin").onclick=()=>showGhPanel(true);
+$("btn-gh-open").onclick=()=>{ const u=$("gh-url").href; if(u) location.href=u; };
+$("btn-gh-token").onclick=()=>{ window.open("https://github.com/settings/tokens/new?scopes=public_repo&description=AI%20chat%20publisher","_blank"); };
+$("gh-remember").onchange=()=>{ if(!$("gh-remember").checked){ const st=ghLoad(); delete st.token; ghSave(st); } };
+
+/* ============ перевірка оновлень з GitHub ============ */
+let updRemote=0, updLastCheck=0, updArrived=(location.search.match(/[?&]v=(\d+)/)||[])[1]|0;
+function siteBase(){
+  if(location.protocol==="https:"&&/github\.io$/.test(location.hostname)) return location.href.split(/[?#]/)[0].replace(/[^\/]*$/,"");
+  const t=siteTarget(); return t?t.replace(/[^\/]*$/,""):"";
+}
+async function checkUpdate(force){
+  const base=siteBase(); if(!base) return;
+  const now=Date.now(); if(!force&&now-updLastCheck<5*60*1000) return; updLastCheck=now;
+  let ver=0;
+  try{ const r=await fetch(base+"version.json?t="+now,{cache:"no-store"}); if(!r.ok) return; const j=await r.json(); ver=+j.ver||0; }catch(e){ return; }
+  if(ver<=APP_VER) return;
+  let later=0; try{ later=+sessionStorage.getItem("upd_later")||0; }catch(e){}
+  if(!force&&later>=ver) return;
+  if(updArrived>=ver&&APP_VER<ver){ toast("GitHub ще поширює оновлення — спробуй за хвилину"); try{ sessionStorage.setItem("upd_later",String(ver)); }catch(e){} return; }
+  updRemote=ver;
+  const onSite=/^https?:$/.test(location.protocol);
+  $("upd-text").innerHTML="<b>🔄 Доступне оновлення</b><br>На GitHub нова версія <b>v"+ver+"</b> (у тебе v"+APP_VER+"). "+(onSite?"Оновити зараз? Ключі й розмова залишаться.":"Вона відкриється з сайту програми.");
+  $("upd-box").classList.add("show");
+}
+async function applyUpdate(){
+  const ver=updRemote; $("btn-upd-go").disabled=true; $("btn-upd-go").textContent="…";
+  if(!/^https?:$/.test(location.protocol)){ location.href=siteBase()+"?v="+ver; return; }
+  try{ if(navigator.serviceWorker){ const regs=await navigator.serviceWorker.getRegistration().then(r=>r?[r]:[]); await Promise.all(regs.map(r=>r.update().catch(()=>{}))); } }catch(e){}
+  try{ if(window.caches){ const ks=await caches.keys(); await Promise.all(ks.filter(k=>k.startsWith("ai-chat-")).map(k=>caches.delete(k))); } }catch(e){}
+  location.replace(location.pathname+"?v="+ver+"&t="+Date.now());
+}
+$("btn-upd-go").onclick=applyUpdate;
+$("btn-upd-later").onclick=()=>{ try{ sessionStorage.setItem("upd_later",String(updRemote)); }catch(e){} $("upd-box").classList.remove("show"); };
+(function(){
+  const m=location.search.match(/[?&]v=(\d+)/);
+  if(m){ if(APP_VER>=+m[1]) setTimeout(()=>toast("✓ Оновлено до v"+APP_VER),600);
+    try{ history.replaceState(null,"",location.pathname+location.hash); }catch(e){} }
+})();
+setTimeout(()=>checkUpdate(true),1200);
+document.addEventListener("visibilitychange",()=>{ if(!document.hidden) checkUpdate(false); });
+showInstallScreen(false);
+
+/* ============ старт ============ */
+msgs.forEach(m=>show(m.name,m.content));
+renderAis(); syncBtns();
+if(!Object.keys(keys).length) status("Натисни ⚙ і введи ключі");
+})();
+</script></body></html>
